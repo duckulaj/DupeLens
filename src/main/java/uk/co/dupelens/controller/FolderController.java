@@ -10,12 +10,13 @@ import java.nio.file.*;
 import java.util.Comparator;
 import java.util.stream.Collectors;
 
+@RequestMapping("/folders")
 @Controller
 public class FolderController {
     private final SettingsService settings;
     public FolderController(SettingsService settings){this.settings=settings;}
 
-    @GetMapping("/folders") public String folders(@RequestParam(required=false) String path,Model model){
+    @GetMapping public String folders(@RequestParam(required=false) String path,Model model){
         Path current;
         try{current=path==null||path.isBlank()?Path.of(System.getProperty("user.home")):Path.of(path).toAbsolutePath().normalize();if(!Files.isDirectory(current))current=Path.of(System.getProperty("user.home"));}
         catch(Exception e){current=Path.of(System.getProperty("user.home"));}
@@ -26,7 +27,7 @@ public class FolderController {
         return "fragments/folder-browser :: browser";
     }
 
-    @PostMapping("/folders/selection") @ResponseBody
+    @PostMapping("/selection") @ResponseBody
     public void saveSelection(@RequestParam String roots) {
         settings.saveScanRoots(java.util.Arrays.stream(roots.split("\\R")).map(String::trim).filter(s->!s.isBlank()).toList());
     }
