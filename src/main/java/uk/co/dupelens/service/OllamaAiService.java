@@ -69,7 +69,7 @@ public class OllamaAiService {
         if(res.statusCode()/100!=2) throw new IllegalStateException("Ollama returned HTTP "+res.statusCode()+": "+res.body());
         return timed("dupelens.ai.response.parse",()->{
             JsonNode root=json.readTree(res.body());
-            String content=root.path("message").path("content").asText();
+            String content=root.path("message").path("content").asString("");
             JsonNode a=json.readTree(content);
             return new AiAnalysis(text(a,"category","other"), text(a,"scene","unknown"), arrayText(a.path("subjects")),
                     arrayText(a.path("keywords")), text(a,"summary",""));
@@ -87,11 +87,11 @@ public class OllamaAiService {
         T run() throws Exception;
     }
 
-    private String text(JsonNode n,String k,String d){ String v=n.path(k).asText(); return v==null||v.isBlank()?d:v.trim(); }
+    private String text(JsonNode n,String k,String d){ String v=n.path(k).asString(""); return v.isBlank()?d:v.trim(); }
     private String arrayText(JsonNode n){
         if(n==null||n.isMissingNode()) return "";
-        if(n.isArray()) { StringBuilder b=new StringBuilder(); for(JsonNode x:n){ if(!b.isEmpty())b.append(", "); b.append(x.asText()); } return b.toString(); }
-        return n.asText("");
+        if(n.isArray()) { StringBuilder b=new StringBuilder(); for(JsonNode x:n){ if(!b.isEmpty())b.append(", "); b.append(x.asString("")); } return b.toString(); }
+        return n.asString("");
     }
 
     private byte[] resizeJpeg(Path path) throws Exception {

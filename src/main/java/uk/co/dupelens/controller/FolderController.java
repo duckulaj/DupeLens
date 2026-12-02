@@ -29,6 +29,6 @@ public class FolderController {
 
     @PostMapping("/selection") @ResponseBody
     public void saveSelection(@RequestParam String roots) {
-        settings.saveScanRoots(java.util.Arrays.stream(roots.split("\\R")).map(String::trim).filter(s->!s.isBlank()).toList());
+        settings.saveScanRoots(java.util.Arrays.stream(roots.split("\\R")).map(s->s.trim()).filter(s->!s.isBlank()).toList());
     }
 }

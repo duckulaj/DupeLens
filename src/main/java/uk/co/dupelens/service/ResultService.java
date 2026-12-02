@@ -25,10 +25,10 @@ public class ResultService {
         if(scanId<=0)return List.of();
         List<IndexedFile> all=files.findByScan(scanId);
         return switch(tab){
-            case "images" -> grouped(all, IndexedFile::similarImageGroup,"image");
-            case "videos" -> grouped(all, IndexedFile::similarVideoGroup,"video");
-            case "ai" -> grouped(all, IndexedFile::aiGroup,"ai");
-            default -> grouped(all, IndexedFile::duplicateGroup,"exact");
+            case "images" -> grouped(all, f->f.similarImageGroup(),"image");
+            case "videos" -> grouped(all, f->f.similarVideoGroup(),"video");
+            case "ai" -> grouped(all, f->f.aiGroup(),"ai");
+            default -> grouped(all, f->f.duplicateGroup(),"exact");
         };
     }
 
@@ -36,13 +36,13 @@ public class ResultService {
         Map<String,List<IndexedFile>> map=all.stream().filter(f->keyFn.apply(f)!=null).collect(Collectors.groupingBy(keyFn,LinkedHashMap::new,Collectors.toList()));
         List<FileGroup> out=new ArrayList<>();
         for(var e:map.entrySet()){
-            List<IndexedFile> g=e.getValue().stream().sorted(Comparator.comparing(IndexedFile::path)).toList();
+            List<IndexedFile> g=e.getValue().stream().sorted(Comparator.comparing(f->f.path())).toList();
             if(g.isEmpty())continue;
             Set<Long> suggested=Set.of(); long reclaim=0; String title; String subtitle;
             if(type.equals("exact")){
                 IndexedFile keeper=chooseKeeper(g);
-                suggested=g.stream().filter(f->f.id()!=keeper.id()).map(IndexedFile::id).collect(Collectors.toCollection(LinkedHashSet::new));
-                reclaim=suggested.stream().map(id->g.stream().filter(f->f.id()==id).findFirst().orElse(null)).filter(Objects::nonNull).mapToLong(IndexedFile::size).sum();
+                suggested=g.stream().filter(f->f.id()!=keeper.id()).map(f->f.id()).collect(Collectors.toCollection(LinkedHashSet::new));
+                reclaim=suggested.stream().map(id->g.stream().filter(f->f.id()==id).findFirst().orElse(null)).filter(Objects::nonNull).mapToLong(f->f.size()).sum();
                 title=g.size()+" exact copies"; subtitle="Safe to remove selected redundant copies • SHA-256 verified";
             } else if(type.equals("image")){
                 title=g.size()+" visually similar images"; subtitle="Review only — similar files are never auto-selected";
@@ -54,18 +54,18 @@ public class ResultService {
             }
             out.add(new FileGroup(e.getKey(),type,title,subtitle,g,suggested,reclaim));
         }
-        return out.stream().sorted(Comparator.comparing(FileGroup::id)).toList();
+        return out.stream().sorted(Comparator.comparing(f->f.id())).toList();
     }
 
     private IndexedFile chooseKeeper(List<IndexedFile> g){
         AppSettings cfg=settings.get();
-        List<String> preferred=Arrays.stream(cfg.preferredPaths().split("\\R")).map(String::trim).filter(s->!s.isBlank()).toList();
+        List<String> preferred=Arrays.stream(cfg.preferredPaths().split("\\R")).map(s->s.trim()).filter(s->!s.isBlank()).toList();
         String strategy=cfg.keeperStrategy()==null?"PREFERRED":cfg.keeperStrategy().toUpperCase(Locale.ROOT);
         Comparator<IndexedFile> cmp=switch(strategy){
-            case "OLDEST" -> Comparator.comparingLong(IndexedFile::modified).thenComparingInt(f->f.path().length());
-            case "NEWEST" -> Comparator.comparingLong(IndexedFile::modified).reversed().thenComparingInt(f->f.path().length());
-            case "SHORTEST" -> Comparator.comparingInt((IndexedFile f)->f.path().length()).thenComparingLong(IndexedFile::modified);
-            default -> Comparator.comparingInt((IndexedFile f)->preference(f.path(),preferred)).thenComparingLong(IndexedFile::modified).thenComparingInt(f->f.path().length());
+            case "OLDEST" -> Comparator.comparingLong((IndexedFile f)->f.modified()).thenComparingInt(f->f.path().length());
+            case "NEWEST" -> Comparator.comparingLong((IndexedFile f)->f.modified()).reversed().thenComparingInt(f->f.path().length());
+            case "SHORTEST" -> Comparator.comparingInt((IndexedFile f)->f.path().length()).thenComparingLong(f->f.modified());
+            default -> Comparator.comparingInt((IndexedFile f)->preference(f.path(),preferred)).thenComparingLong(f->f.modified()).thenComparingInt(f->f.path().length());
         };
         return g.stream().min(cmp).orElse(g.getFirst());
     }

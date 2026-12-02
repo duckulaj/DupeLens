@@ -20,7 +20,7 @@ public class ScanController {
             @RequestParam(defaultValue="false") boolean recursive,
             @RequestParam(defaultValue="false") boolean includeHidden,
             @RequestParam(defaultValue="false") boolean aiEnabled, Model model){
-        var list=Arrays.stream(roots.split("\\R")).map(String::trim).filter(s->!s.isBlank()).toList();
+        var list=Arrays.stream(roots.split("\\R")).map(s->s.trim()).filter(s->!s.isBlank()).toList();
         settings.saveScanRoots(list);
         scanner.start(new ScanRequest(list,recursive,includeHidden,aiEnabled)); model.addAttribute("progress",progress.get()); return "fragments/scan-progress :: panel";
     }

@@ -17,7 +17,7 @@ public class ResultsController {
             @RequestParam(defaultValue="0") long scanId,Model model){
         if(scanId<=0)scanId=results.latestScanId(); List<FileGroup> groups=results.groups(scanId,tab);
         model.addAttribute("tab",tab);model.addAttribute("scanId",scanId);model.addAttribute("groups",groups);
-        model.addAttribute("reclaimable",groups.stream().mapToLong(FileGroup::reclaimableBytes).sum());
+        model.addAttribute("reclaimable",groups.stream().mapToLong(f->f.reclaimableBytes()).sum());
         return "results";
     }
 }

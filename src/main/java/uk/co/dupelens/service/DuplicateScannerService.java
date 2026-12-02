@@ -61,7 +61,7 @@ public class DuplicateScannerService {
 
     public synchronized boolean start(ScanRequest request) {
         if(progress.isRunning()) return false;
-        List<String> roots=request.roots().stream().map(String::trim).filter(s->!s.isBlank()).distinct().toList();
+        List<String> roots=request.roots().stream().map(s->s.trim()).filter(s->!s.isBlank()).distinct().toList();
         if(roots.isEmpty()) return false;
         long id=scans.create(roots); cancel.set(false); paused.set(false); progress.begin(id);
         executor.submit(() -> run(id,new ScanRequest(roots,request.recursive(),request.includeHidden(),request.aiEnabled())));
@@ -133,7 +133,7 @@ public class DuplicateScannerService {
     private void discover(long scanId, ScanRequest request, AppSettings cfg) throws IOException {
         checkCancel();
         progress.phase("DISCOVERING","Discovering files",-1);
-        Set<String> exclusions=Arrays.stream(cfg.exclusions().split("\\R")).map(String::trim).filter(s->!s.isBlank()).collect(Collectors.toSet());
+        Set<String> exclusions=Arrays.stream(cfg.exclusions().split("\\R")).map(s->s.trim()).filter(s->!s.isBlank()).collect(Collectors.toSet());
         AtomicLong count=new AtomicLong(), bytes=new AtomicLong();
         for(String rootText:request.roots()) {
             checkCancel();
@@ -168,9 +168,9 @@ public class DuplicateScannerService {
         checkCancel();
         progress.phase("EXACT_DUPLICATES","Finding byte-identical duplicates",20);
         List<IndexedFile> all=files.findByScan(scanId);
-        Map<Long,List<IndexedFile>> bySize=all.stream().collect(Collectors.groupingBy(IndexedFile::size));
+        Map<Long,List<IndexedFile>> bySize=all.stream().collect(Collectors.groupingBy(f->f.size()));
         List<List<IndexedFile>> candidates=bySize.values().stream().filter(g->g.size()>1).toList();
-        int work=Math.max(1,candidates.stream().mapToInt(List::size).sum()), done=0, groupNo=0, redundant=0; long reclaim=0;
+        int work=Math.max(1,candidates.stream().mapToInt(g->g.size()).sum()), done=0, groupNo=0, redundant=0; long reclaim=0;
         for(List<IndexedFile> sameSize:candidates){
             checkCancel();
             Map<String,List<IndexedFile>> byPartial=new LinkedHashMap<>();
@@ -189,7 +189,7 @@ public class DuplicateScannerService {
                     byFull.computeIfAbsent(h,k->new ArrayList<>()).add(f);
                 }
                 for(List<IndexedFile> g:byFull.values()) if(g.size()>1){
-                    groupNo++; String id="D"+groupNo; files.setDuplicateGroup(g.stream().map(IndexedFile::id).toList(),id);
+                    groupNo++; String id="D"+groupNo; files.setDuplicateGroup(g.stream().map(f->f.id()).toList(),id);
                     redundant+=g.size()-1; reclaim+=(long)(g.size()-1)*g.getFirst().size();
                 }
             }
@@ -209,7 +209,7 @@ public class DuplicateScannerService {
         }
         UnionFind uf=new UnionFind(); imgs.forEach(f->uf.add(f.id()));
         Map<String,List<Long>> bands=new HashMap<>(); Set<String> compared=new HashSet<>();
-        Map<Long,IndexedFile> byId=imgs.stream().collect(Collectors.toMap(IndexedFile::id,Function.identity()));
+        Map<Long,IndexedFile> byId=imgs.stream().collect(Collectors.toMap(f->f.id(),Function.identity()));
         for(var e:hashById.entrySet()){
             checkCancel();
             long value=Long.parseUnsignedLong(e.getValue(),16);
@@ -246,7 +246,7 @@ public class DuplicateScannerService {
             for(long b=bucket-1;b<=bucket+1;b++) for(Long other:buckets.getOrDefault(b,List.of())) if(videos.similar(e.getValue(),fp.get(other),threshold,durationTolerance)) uf.union(e.getKey(),other);
             buckets.computeIfAbsent(bucket,k->new ArrayList<>()).add(e.getKey());
         }
-        Map<Long,IndexedFile> byId=vids.stream().collect(Collectors.toMap(IndexedFile::id,Function.identity())); int n=0;
+        Map<Long,IndexedFile> byId=vids.stream().collect(Collectors.toMap(f->f.id(),Function.identity())); int n=0;
         for(List<Long> g:uf.groups().values()) if(g.size()>1){
             Set<String> identities=g.stream().map(byId::get).filter(Objects::nonNull).map(f->f.fullHash()!=null?f.fullHash():"id:"+f.id()).collect(Collectors.toSet());
             if(identities.size()<2) continue; files.setSimilarVideoGroup(g,"V"+(++n));

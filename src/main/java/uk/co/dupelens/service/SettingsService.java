@@ -50,12 +50,12 @@ public class SettingsService {
     public java.util.List<String> getScanRoots() {
         ensureDefaults();
         String roots = jdbc.queryForObject("SELECT setting_value FROM app_setting WHERE setting_key=?", String.class, "scan.roots");
-        return java.util.Arrays.stream(roots.split("\\R")).map(String::trim).filter(s -> !s.isBlank()).distinct().toList();
+        return java.util.Arrays.stream(roots.split("\\R")).map(s -> s.trim()).filter(s -> !s.isBlank()).distinct().toList();
     }
 
     public void saveScanRoots(java.util.List<String> roots) {
         ensureDefaults();
-        put("scan.roots", roots.stream().map(String::trim).filter(s -> !s.isBlank()).distinct().collect(java.util.stream.Collectors.joining("\n")));
+        put("scan.roots", roots.stream().map(s -> s.trim()).filter(s -> !s.isBlank()).distinct().collect(java.util.stream.Collectors.joining("\n")));
     }
 
     public void save(AppSettings s) {
