@@ -8,7 +8,7 @@ DupeLens is a local-first Spring Boot application inspired by `fdupes`, with a s
 - Persistent SQLite cache so unchanged files do not need to be re-hashed on later scans.
 - Similar-image detection using 64-bit perceptual dHash and locality-sensitive candidate bucketing.
 - Similar/transcoded-video detection using `ffprobe` duration plus five sampled `ffmpeg` frame hashes.
-- Local AI photo grouping through **Ollama**, defaulting to `gemma3:4b`.
+- Local AI photo grouping through **Ollama**, defaulting to `qwen3.8:latest`.
 - AI image analysis uses up to two concurrent Ollama requests to improve scan throughput while limiting additional local model load.
 - AI category, scene, subjects, keywords and summary metadata stored locally in SQLite.
 - Multiple scan roots, recursive/non-recursive scanning, exclusions, min/max file-size filters, hidden-file option, scan history and live progress.
@@ -89,7 +89,7 @@ DupeLens defaults to:
 
 ```text
 http://127.0.0.1:11434
-gemma3:4b
+qwen3.8:latest
 ```
 
 Confirm Ollama is running:
@@ -101,7 +101,7 @@ ollama list
 If the model is not installed:
 
 ```bash
-ollama pull gemma3:4b
+ollama pull qwen3.8:latest
 ```
 
 Any compatible local vision model can be selected on **Settings → Local AI**. AI grouping can also be disabled per scan.

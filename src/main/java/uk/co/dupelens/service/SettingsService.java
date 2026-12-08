@@ -9,7 +9,11 @@ import java.util.Map;
 
 @Service
 public class SettingsService {
+    private static final String DEFAULT_AI_MODEL = "qwen3.8:latest";
+    private static final String PREVIOUS_DEFAULT_AI_MODEL = "gemma3:4b";
+    private static final String AI_MODEL_MIGRATION_KEY = "migration.ai-model.qwen3";
     private final JdbcTemplate jdbc;
+    private boolean defaultsInitialized;
 
     private static final Map<String,String> DEFAULTS = new LinkedHashMap<>();
     static {
@@ -17,7 +21,7 @@ public class SettingsService {
         DEFAULTS.put("video.hamming", "10");
         DEFAULTS.put("video.durationTolerance", "0.03");
         DEFAULTS.put("ollama.url", "http://127.0.0.1:11434");
-        DEFAULTS.put("ai.model", "gemma3:4b");
+        DEFAULTS.put("ai.model", DEFAULT_AI_MODEL);
         DEFAULTS.put("preferred.paths", System.getProperty("user.home") + "/Pictures");
         DEFAULTS.put("scan.exclusions", ".git\ntarget\nnode_modules\n.cache\n@eaDir\n.Trash-1000");
         DEFAULTS.put("scan.roots", "");
@@ -28,8 +32,15 @@ public class SettingsService {
 
     public SettingsService(JdbcTemplate jdbc) { this.jdbc = jdbc; }
 
-    private void ensureDefaults() {
+    private synchronized void ensureDefaults() {
+        if (defaultsInitialized) return;
         DEFAULTS.forEach((k,v) -> jdbc.update("INSERT OR IGNORE INTO app_setting(setting_key,setting_value) VALUES(?,?)", k, v));
+        jdbc.update("UPDATE app_setting SET setting_value=? WHERE setting_key=? AND setting_value=? "
+                        + "AND NOT EXISTS (SELECT 1 FROM app_setting WHERE setting_key=?)",
+                DEFAULT_AI_MODEL, "ai.model", PREVIOUS_DEFAULT_AI_MODEL, AI_MODEL_MIGRATION_KEY);
+        jdbc.update("INSERT OR IGNORE INTO app_setting(setting_key,setting_value) VALUES(?,?)",
+                AI_MODEL_MIGRATION_KEY, "done");
+        defaultsInitialized = true;
     }
 
     public AppSettings get() {

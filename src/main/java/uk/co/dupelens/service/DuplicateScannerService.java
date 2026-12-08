@@ -6,6 +6,7 @@ import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import uk.co.dupelens.model.*;
 import uk.co.dupelens.repository.FileRepository;
 import uk.co.dupelens.repository.ScanRepository;
@@ -45,6 +46,7 @@ public class DuplicateScannerService {
     private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
     private final AtomicBoolean cancel = new AtomicBoolean(false);
     private final AtomicBoolean paused = new AtomicBoolean(false);
+    private final AtomicBoolean scanActive = new AtomicBoolean(false);
     private volatile String phaseBeforePause = "DISCOVERING";
     private volatile String messageBeforePause = "Scanning";
 
@@ -60,11 +62,19 @@ public class DuplicateScannerService {
     }
 
     public synchronized boolean start(ScanRequest request) {
-        if(progress.isRunning()) return false;
+        if(scanActive.get()) return false;
         List<String> roots=request.roots().stream().map(s->s.trim()).filter(s->!s.isBlank()).distinct().toList();
         if(roots.isEmpty()) return false;
-        long id=scans.create(roots); cancel.set(false); paused.set(false); progress.begin(id);
+        long id=scans.create(roots); cancel.set(false); paused.set(false); progress.begin(id); scanActive.set(true);
         executor.submit(() -> run(id,new ScanRequest(roots,request.recursive(),request.includeHidden(),request.aiEnabled())));
+        return true;
+    }
+
+    @Transactional
+    public synchronized boolean clearIndex() {
+        if(scanActive.get() || progress.isRunning()) return false;
+        files.clearAll();
+        scans.clearHistory();
         return true;
     }
 
@@ -106,6 +116,8 @@ public class DuplicateScannerService {
             progress.done(true,null); scans.finish(progress.get(),"CANCELLED");
         } catch(Exception e) {
             log.error("Scan failed",e); progress.done(false,e.getMessage()); scans.finish(progress.get(),"FAILED");
+        } finally {
+            scanActive.set(false);
         }
     }
 

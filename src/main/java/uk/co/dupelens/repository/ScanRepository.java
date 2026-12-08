@@ -35,4 +35,8 @@ public class ScanRepository {
     public List<Map<String,Object>> history() {
         return jdbc.queryForList("SELECT * FROM scan_job ORDER BY id DESC LIMIT 50");
     }
+
+    public void clearHistory() {
+        jdbc.update("DELETE FROM scan_job");
+    }
 }

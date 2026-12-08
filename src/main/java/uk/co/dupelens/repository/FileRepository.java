@@ -116,6 +116,10 @@ public class FileRepository {
         jdbc.update("DELETE FROM file_entry WHERE id IN (" + marks + ")", ids.toArray());
     }
 
+    public void clearAll() {
+        jdbc.update("DELETE FROM file_entry");
+    }
+
     private IndexedFile map(ResultSet rs, int rowNum) throws SQLException {
         return new IndexedFile(
                 rs.getLong("id"), rs.getString("path"), rs.getLong("size"), rs.getLong("modified"),
